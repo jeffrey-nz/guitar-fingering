@@ -1,0 +1,36 @@
+{
+  "name": "guitar-fingering",
+  "version": "1.0.0",
+  "description": "Chooses string, fret and left-hand finger for every note of a guitar piece: a beam search over hand positions for the whole piece, with a playability check. For tab generators and notation tools.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "guitar-fingering": "bin/guitar-fingering.js"
+  },
+  "files": ["index.js", "index.d.ts", "bin", "README.md", "LICENSE"],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["guitar", "tab", "tablature", "fingering", "fretboard", "midi", "musicxml", "music", "notation", "beam-search", "cli"],
+  "author": "Jeffrey Dick",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeffrey-nz/guitar-fingering.git"
+  },
+  "homepage": "https://github.com/jeffrey-nz/guitar-fingering#readme",
+  "bugs": {
+    "url": "https://github.com/jeffrey-nz/guitar-fingering/issues"
+  }
+}
