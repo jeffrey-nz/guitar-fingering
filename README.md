@@ -21,7 +21,7 @@ output.
 ## Quick start
 
 ```
-npm install guitar-fingering
+npm install github:jeffrey-nz/guitar-fingering
 ```
 
 ```js
