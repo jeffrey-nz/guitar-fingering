@@ -43,6 +43,8 @@ export interface Options {
   bpm?: number;
   /** Seconds in a beat; wins over `bpm`. Use 1 if your times are in seconds. */
   secondsPerBeat?: number;
+  /** Finite numeric overrides merged over COSTS for this call only. */
+  costs?: Partial<Record<keyof typeof COSTS, number>>;
 }
 
 /** Where one pitch is played. String 1 is the thinnest; fret 0 and finger 0 are an open string. */
