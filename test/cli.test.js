@@ -72,3 +72,10 @@ test('exit codes: 1 bad input, 2 no fingering, 3 the report fails', () => {
   assert.equal(wide.status, 3);
   assert.equal(JSON.parse(wide.stdout).report.ok, false);
 });
+
+test('--max-fret, and maxFret in the input', () => {
+  const high = [{ time: 0, duration: 1, pitch: 83 }];
+  assert.equal(run([], JSON.stringify(high)).status, 2);
+  assert.equal(JSON.parse(run(['--max-fret', '19'], JSON.stringify(high)).stdout).notes[0].fret, 19);
+  assert.equal(JSON.parse(run([], JSON.stringify({ events: high, maxFret: 19 })).stdout).notes[0].fret, 19);
+});

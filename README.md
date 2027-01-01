@@ -156,13 +156,15 @@ UNPLAYABLE    no playable fingering at beat 0 (MIDI 41 70): no hand holds these 
 
 **Where a note can go.** Every string that plays the pitch at frets 0 to 12. Frets 13 to
 15 are offered only to a note that has no place below them. Notes that start together go
-on different strings, the higher pitch on the thinner string.
+on different strings, the higher pitch on the thinner string. Only when no hand could hold
+the moment is a lower note tried on a thinner string, or a note moved above the 12th fret.
 
 **What a hand can hold.** Four fingers. A finger holds one fret. The index may lie across
 any number of strings (a barre), and another finger across two neighbouring strings at
 most. A higher-numbered finger never sits at a lower fret. Two fingers at the same fret
 put the lower-numbered one on the thicker string. Two fingers stretch at most one fret
-beyond one finger per fret, and the whole hand spans at most five frets. Anything else is
+beyond one finger per fret, and the whole hand spans at most five frets (from the 7th fret up, where
+the frets are narrow, six). Anything else is
 not a hand and is never chosen.
 
 **What it costs.** Every way of playing the next moment is priced, and the price is added
@@ -179,6 +181,7 @@ frozen):
 | `natural` | 0.12 | A finger that is not at its one-finger-per-fret place in the position. |
 | `stretch` | 0.7 | Each fret two fingers are spread beyond one finger per fret. |
 | `span4` | 0.8 | The index and the little finger four frets apart. |
+| `reach` | 9 | A hand over six frets, allowed from the 7th fret up. |
 | `barre` | 0.9 | The index across three or more strings. |
 | `smallBarre` | 0.3 | Any finger across two strings. |
 | `shift` | 0.7 | Any move of the hand to another position. |
@@ -222,8 +225,8 @@ flagged.
 ```
 ok   placed     6/6 notes on a string and fret
 ok   pitch      every string and fret sounds the note asked for
-ok   chords     3 moments, every one a hand can make (one finger a fret, fingers in order, within five frets)
-FAIL stretch    3 one-fret stretches between neighbouring fingers, 3 moments spanning five frets, 0 barres
+ok   chords     3 moments, every one a hand can make (one finger a fret, fingers in order, within five frets, six from the 7th up)
+FAIL stretch    3 one-fret stretches between neighbouring fingers, 3 moments spanning five frets or more, 0 barres
 ok   shifts     0 position changes, the largest 0 frets; none too big for the time it has
 ok   held notes 0 notes cut short by their own string, 0 held notes let go early
 ok   summary    open 0, fingers 1-4: 3/0/0/3; positions used 1
@@ -239,6 +242,7 @@ them.
 |---|---|---|
 | `tuning` | `'standard'` | A name from `TUNINGS` (`standard`, `dropD`, `doubleDropD`, `dadgad`, `openD`, `openG`, `halfStepDown`), or the open strings as MIDI numbers, thickest string first: `[38, 45, 50, 55, 59, 64]`. |
 | `capo` | `0` | The capo's fret, 0 to 12. Frets and positions in the result are counted from the capo, as tab is written. |
+| `maxFret` | `15` | The highest fret a note may be sent to when it has no place at frets 0 to 12. From 12 to 24. |
 | `transpose` | `0` | Semitones added to every pitch to get the sounding pitch. `-12` for pitches as guitar music is written. |
 | `bpm` | `100` | Beats per minute. It decides which hand moves count as fast. `solveVoices` uses the piece's own `bpm` when there is one. |
 | `secondsPerBeat` | | The same thing the other way round; it wins over `bpm`. |
@@ -248,14 +252,14 @@ solve(events, { tuning: 'dropD' });   // D2 A2 D3 F#3 comes out as 6/0/0 5/0/0 4
 solve(events, { capo: 2 });           // D3 E3 F#3 G3 A3 comes out as 5/3/2 4/0/0 4/2/1 4/3/2 3/0/0
 ```
 
-The costs, the fret limits (12, and 15 for a note with no other place) and the beam width
+The costs, the fret limits (12, and `maxFret` for a note with no other place) and the beam width
 (160) are fixed. They are exported as `COSTS`, `MAX_FRET`, `MAX_FRET_HARD` and
 `BEAM_WIDTH` so you can show them, not change them.
 
 ## The command line
 
 ```
-guitar-fingering [file.json] [--tuning dropD] [--capo 2] [--transpose -12] [--bpm 90] [--compact]
+guitar-fingering [file.json] [--tuning dropD] [--capo 2] [--max-fret 19] [--transpose -12] [--bpm 90] [--compact]
 ```
 
 It reads the file, or standard input, and prints the result as JSON. The input is an
@@ -275,7 +279,7 @@ What it does not model, so you know when to look at the result yourself.
 - **The costs were set by hand.** They are not learned from a corpus of fingered music,
   and they cannot be changed through the API. It was written for fingerstyle and
   classical pieces in the lower positions, and that is where it has been used.
-- **Frets stop at 15**, and a note is only sent above the 12th when it has no other
+- **Frets stop at 15** unless `maxFret` says otherwise, and a note is only sent above the 12th when it has no other
   place. Lead playing high on the neck is out of its range.
 - **Chord shapes are not looked up.** A chord is fingered from the hand rules alone, so a
   common chord can come out with an unusual fingering, and a full barre chord in

@@ -35,6 +35,8 @@ export interface Options {
   tuning?: TuningName | number[];
   /** Capo fret, 0-12. Frets in the result are counted from the capo. Default 0. */
   capo?: number;
+  /** The highest fret a note may be sent to when it has no place at fret 0-12: 12 to 24. Default 15. */
+  maxFret?: number;
   /** Semitones added to every pitch to get the sounding pitch (-12 for guitar notation). Default 0. */
   transpose?: number;
   /** Beats per minute. Default 100 (or the voices object's own `bpm`). */
@@ -120,7 +122,7 @@ export interface FingeringError extends Error {
 export const TUNINGS: Readonly<Record<TuningName, readonly number[]>>;
 export const COSTS: Readonly<Record<
   'fretted' | 'height' | 'pinky' | 'highFret' | 'shift' | 'shiftPerFret' | 'fast' | 'jump' | 'jumpAdjacent' |
-  'stretch' | 'span4' | 'barre' | 'smallBarre' | 'cut' | 'release' | 'natural' | 'openUp' | 'disorder', number>>;
+  'stretch' | 'span4' | 'reach' | 'barre' | 'smallBarre' | 'cut' | 'release' | 'natural' | 'openUp' | 'disorder', number>>;
 export const MAX_FRET: 12;
 export const MAX_FRET_HARD: 15;
 export const BEAM_WIDTH: 160;

@@ -293,3 +293,31 @@ test('voices: a melody over a bass gives the same fingering as the same notes as
   assert.deepEqual(Object.keys(v.byVoice), ['notes', 'notes2']);
   assert.deepEqual(v.byVoice.notes2, [[{ string: 6, fret: 0, finger: 0 }]]);
 });
+
+test('maxFret lets a note with no other place go higher up the neck', () => {
+  assert.throws(() => solve(seq([83])), { code: 'OUT_OF_RANGE' });
+  assert.deepEqual(solve(seq([83]), { maxFret: 19 }).notes.map((n) => [n.string, n.fret]), [[1, 19]]);
+  assert.throws(() => solve(seq([84]), { maxFret: 19 }), /fret 0-19 \(this tuning sounds MIDI 40-83\)/);
+  assert.throws(() => solve(seq([77]), { maxFret: 12 }), { code: 'OUT_OF_RANGE' });
+  // it only adds places for notes that had none: everything else is fingered the same
+  const scale = seq([...C_SCALE, 76, 79]);
+  assert.equal(places(solve(scale, { maxFret: 24 })), places(solve(scale)));
+  for (const maxFret of [11, 25, 15.5, '19', NaN]) assert.throws(() => solve(seq([40]), { maxFret }), /maxFret must be/);
+});
+
+test('an open string under a stopped higher note, when nothing else can be held (Sor, Op. 13 No. 6)', () => {
+  const r = solve([{ time: 0, duration: 1, pitches: [40, 52, 56, 59, 62, 71] }]);
+  assert.deepEqual(r.byEvent[0].map((p) => `${p.string}/${p.fret}`), ['6/0', '5/7', '4/6', '2/0', '3/7', '1/7']);
+  assert.ok(check(r.report, 'chords').ok);
+});
+
+test('a fret over the 12th when the chord has no other place (Tárrega, Prelude No. 4)', () => {
+  const r = solve([{ time: 0, duration: 1, pitches: [68, 71, 76] }]);
+  assert.deepEqual(r.byEvent[0].map((p) => `${p.string}/${p.fret}`), ['3/13', '2/12', '1/12']);
+});
+
+test('six frets are a hand from the 7th fret up (Tárrega, Danza odalisca)', () => {
+  const r = solve([{ time: 0, duration: 1, pitches: [47, 59, 68, 76] }]);
+  assert.ok(soundsRight(r));
+  assert.ok(check(r.report, 'chords').ok);
+});

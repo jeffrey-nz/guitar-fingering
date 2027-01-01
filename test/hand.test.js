@@ -61,3 +61,10 @@ test('the position is where the index lies', () => {
   assert.equal(handCost([p(2, 8, 4)]).position, 5);
   assert.equal(handCost([p(2, 8, 1)]).position, 8);
 });
+
+test('six frets: allowed from the 7th fret up at a high cost, refused below', () => {
+  const at = (fret) => handCost([p(6, fret, 1), p(1, fret + 5, 4)]);
+  assert.equal(at(2), null);
+  assert.equal(at(6), null);
+  assert.ok(at(7).cost >= COSTS.reach);
+});

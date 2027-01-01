@@ -17,6 +17,7 @@ Options (they override the same fields in the input):
   --tuning <name|list>   standard, dropD, doubleDropD, dadgad, openD, openG, halfStepDown,
                          or the open strings as MIDI numbers, thickest first: 38,45,50,55,59,64
   --capo <fret>          frets in the output are counted from the capo
+  --max-fret <fret>      the highest fret for a note with no place at 0-12 (default 15, up to 24)
   --transpose <n>        semitones added to every pitch (-12 for pitches as guitar music is written)
   --bpm <n>              beats per minute (default 100); decides which moves count as fast
   --compact              one line of JSON
@@ -36,7 +37,7 @@ if (argv.includes('--version')) {
 
 const die = (msg, code = 1) => { console.error(`guitar-fingering: ${msg}`); process.exit(code); };
 
-const VALUE = new Set(['--tuning', '--capo', '--transpose', '--bpm']);
+const VALUE = new Set(['--tuning', '--capo', '--max-fret', '--transpose', '--bpm']);
 const FLAG = new Set(['--compact']);
 const given = {};
 const files = [];
@@ -69,9 +70,10 @@ const { solve, solveVoices } = await import('../index.js');
 
 const plain = Array.isArray(input) || (input && Array.isArray(input.events));
 const options = {};
-if (input && !Array.isArray(input)) for (const k of ['bpm', 'secondsPerBeat', 'tuning', 'capo', 'transpose']) if (input[k] != null) options[k] = input[k];
+if (input && !Array.isArray(input)) for (const k of ['bpm', 'secondsPerBeat', 'tuning', 'capo', 'maxFret', 'transpose']) if (input[k] != null) options[k] = input[k];
 if (given.tuning != null) options.tuning = /^[\d\s,-]+$/.test(given.tuning) ? given.tuning.split(',').map((s) => Number(s.trim())) : given.tuning;
 if (given.capo != null) options.capo = num('capo');
+if (given['max-fret'] != null) options.maxFret = num('max-fret');
 if (given.transpose != null) options.transpose = num('transpose');
 if (given.bpm != null) { options.bpm = num('bpm'); delete options.secondsPerBeat; }
 
