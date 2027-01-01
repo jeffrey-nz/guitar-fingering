@@ -250,6 +250,60 @@ test('the costs are frozen', () => {
   assert.ok(Object.isFrozen(TUNINGS) && Object.isFrozen(TUNINGS.standard));
 });
 
+test('a cost override can change a fingering without changing later defaults', () => {
+  const events = seq([71, 64, 71]);
+  const defaults = solve(events);
+  const costs = Object.freeze({ fretted: 10 });
+  const changed = solve(events, { costs });
+  assert.equal(defaults.byEvent[1][0].fret, 5);
+  assert.equal(changed.byEvent[1][0].fret, 0);
+  assert.ok(soundsRight(changed));
+  assert.deepEqual(solve(events), defaults);
+  assert.deepEqual(solve(events, { costs: {} }), defaults);
+  assert.deepEqual(costs, { fretted: 10 });
+  assert.equal(COSTS.fretted, 0.15);
+});
+
+test('hand costs are isolated even when the same fingerings are memoized', () => {
+  const events = seq([[41, 55]]);
+  const tuning = [40, 50]; // only one placement: frets 1 and 5
+  const defaults = solve(events, { tuning });
+  for (const span4 of [0, 3, 0]) {
+    const changed = solve(events, { tuning, costs: { span4 } });
+    assert.deepEqual(changed.byEvent, defaults.byEvent);
+    assert.ok(Math.abs(changed.cost - (defaults.cost - COSTS.span4 + span4)) < 1e-10);
+    assert.deepEqual(changed.report, defaults.report);
+    assert.deepEqual(solve(events, { tuning }), defaults);
+  }
+});
+
+test('solveVoices uses the same per-call overrides as solve', () => {
+  const pitches = [71, 64, 71];
+  const piece = { notes: pitches.map((midi) => ({ midi, duration: 1 })) };
+  const costs = { fretted: 10 };
+  const expected = solve(seq(pitches), { costs });
+  assert.deepEqual(solveVoices(piece, { costs }).byVoice.notes, expected.byEvent);
+  assert.equal(solveVoices(piece, { costs }).cost, expected.cost);
+  assert.notDeepEqual(solveVoices(piece).byVoice.notes, expected.byEvent);
+});
+
+test('invalid overrides are refused even for empty inputs', () => {
+  for (const costs of [null, [], 3, 'fretted', { typo: 1 }, { toString: 1 },
+    { fretted: '1' }, { fretted: null }, { fretted: undefined }, { fretted: NaN }, { fretted: Infinity }]) {
+    assert.throws(() => solve([], { costs }), TypeError);
+    assert.throws(() => solveVoices({ notes: [] }, { costs }), TypeError);
+  }
+  assert.throws(() => solve([], { costs: { typo: 1 } }), /typo/);
+  assert.throws(() => solve([], { costs: { fretted: '1' } }), /fretted/);
+});
+
+test('overriding costs cannot make an impossible hand playable', () => {
+  const events = seq([[41, 58]]);
+  const tuning = [40, 50];
+  assert.throws(() => solve(events, { tuning, costs: { stretch: 0, reach: 0, span4: 0 } }),
+    { code: 'UNPLAYABLE' });
+});
+
 // ── voices of sequential notes ──
 
 test('voices: a scale then a chord, written an octave above sounding', () => {

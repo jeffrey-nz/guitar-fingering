@@ -246,15 +246,30 @@ them.
 | `transpose` | `0` | Semitones added to every pitch to get the sounding pitch. `-12` for pitches as guitar music is written. |
 | `bpm` | `100` | Beats per minute. It decides which hand moves count as fast. `solveVoices` uses the piece's own `bpm` when there is one. |
 | `secondsPerBeat` | | The same thing the other way round; it wins over `bpm`. |
+| `costs` | `COSTS` | An object of cost overrides, merged over the defaults for this call only. |
 
 ```js
 solve(events, { tuning: 'dropD' });   // D2 A2 D3 F#3 comes out as 6/0/0 5/0/0 4/0/0 4/4/1
 solve(events, { capo: 2 });           // D3 E3 F#3 G3 A3 comes out as 5/3/2 4/0/0 4/2/1 4/3/2 3/0/0
 ```
 
-The costs, the fret limits (12, and `maxFret` for a note with no other place) and the beam width
-(160) are fixed. They are exported as `COSTS`, `MAX_FRET`, `MAX_FRET_HARD` and
-`BEAM_WIDTH` so you can show them, not change them.
+Pass a partial `costs` object to `solve` or `solveVoices` to change the search weights
+without changing the frozen defaults or later calls. For example, a larger
+`fretted` penalty favours open strings more strongly:
+
+```js
+solve([{ time: 0, pitch: 71 }, { time: 1, pitch: 64 }, { time: 2, pitch: 71 }],
+      { costs: { fretted: 10 } });
+```
+
+Every override must name a term in `COSTS` and have a finite numeric value (zero is
+allowed); an unknown term or invalid value throws a `TypeError`. This changes the
+search's scoring, not the physical hand rules or the independent playability report.
+The exported `handCost` continues to use the default weights.
+
+The fret limits (12, and `maxFret` for a note with no other place) and the beam width
+(160) remain fixed as before. They are exported as `MAX_FRET`, `MAX_FRET_HARD` and
+`BEAM_WIDTH`.
 
 ## The command line
 
@@ -277,8 +292,8 @@ What it does not model, so you know when to look at the result yourself.
 - **No techniques.** Hammer-ons, pull-offs, slides, bends, harmonics and the left-hand
   thumb are unknown to it. A slur does not keep two notes on one string.
 - **The costs were set by hand.** They are not learned from a corpus of fingered music,
-  and they cannot be changed through the API. It was written for fingerstyle and
-  classical pieces in the lower positions, and that is where it has been used.
+  but callers can override the default weights through the API. The defaults were written
+  for fingerstyle and classical pieces in the lower positions, where they have been used.
 - **Frets stop at 15** unless `maxFret` says otherwise, and a note is only sent above the 12th when it has no other
   place. Lead playing high on the neck is out of its range.
 - **Chord shapes are not looked up.** A chord is fingered from the hand rules alone, so a

@@ -72,9 +72,24 @@ export const COSTS = Object.freeze({
                           // its ring break the line, so the note is better taken in the position
   disorder: 0.5,          // a held note and a new one with the higher pitch on the thicker string
 });
-const C = COSTS;
 
 // ── options ──────────────────────────────────────────────────────────────────────────────────────────────
+
+function costsOf(overrides) {
+  if (overrides === undefined) return COSTS;
+  if (overrides === null || typeof overrides !== 'object' ||
+      (Object.getPrototypeOf(overrides) !== Object.prototype && Object.getPrototypeOf(overrides) !== null)) {
+    throw new TypeError('costs must be an object of cost overrides');
+  }
+  const costs = { ...COSTS };
+  for (const key of Reflect.ownKeys(overrides)) {
+    if (!Object.hasOwn(COSTS, key)) throw new TypeError(`unknown cost "${String(key)}"`);
+    const value = overrides[key];
+    if (!Number.isFinite(value)) throw new TypeError(`costs.${key} must be a finite number`);
+    costs[key] = value;
+  }
+  return costs;
+}
 
 function tuningOf(tuning = 'standard') {
   const list = typeof tuning === 'string' ? TUNINGS[tuning] : tuning;
@@ -208,6 +223,10 @@ function candidates(midi, inst, high = false) {
  * hand's position (where the index lies), or null if no hand can hold it.
  */
 export function handCost(pressed) {
+  return handCostWith(pressed, COSTS);
+}
+
+function handCostWith(pressed, C) {
   if (!pressed.length) return { cost: 0, position: null };
   const byF = new Map();
   for (const p of pressed) { if (!byF.has(p.finger)) byF.set(p.finger, []); byF.get(p.finger).push(p); }
@@ -267,26 +286,26 @@ function placements(newItems, inst, cross = false, high = false) {
 }
 
 const _fmemo = new Map();
-function fingerings(placed, heldPressed) {
+function fingerings(placed, heldPressed, C, memo) {
   const key = placed.map((p) => `${p.string}.${p.fret}`).join(',') + '|' + heldPressed.map((p) => `${p.string}.${p.fret}.${p.finger}`).join(',');
-  let res = _fmemo.get(key);
+  let res = memo.get(key);
   if (!res) {
-    res = fingeringsOf(placed, heldPressed);
-    if (_fmemo.size > 200000) _fmemo.clear();
-    _fmemo.set(key, res);
+    res = fingeringsOf(placed, heldPressed, C);
+    if (memo.size > 200000) memo.clear();
+    memo.set(key, res);
   }
   //   the memo is keyed by places, not notes: put this call's note ids back on
   const fr = placed.filter((p) => p.fret > 0);
   return res.map((r) => ({ hand: r.hand, fingers: r.fingers.map((q, i) => ({ ...q, id: fr[i].id })) }));
 }
-function fingeringsOf(placed, heldPressed) {
+function fingeringsOf(placed, heldPressed, C) {
   //   fingers for the new fretted notes, with the held ones fixed
   const fr = placed.filter((p) => p.fret > 0);
   const out = [];
   const rec = (i, acc) => {
     if (i === fr.length) {
       const pressed = [...heldPressed, ...acc];
-      const h = handCost(pressed);
+      const h = handCostWith(pressed, C);
       if (h) out.push({ fingers: acc.slice(), hand: h });
       return;
     }
@@ -306,7 +325,9 @@ function fail(code, message, extra) {
   return Object.assign(e, extra);
 }
 
-function search(items, inst, spb) {
+function search(items, inst, spb, C) {
+  //   memoized hand costs depend on the weights; share only the default-cost memo between calls
+  const memo = C === COSTS ? _fmemo : new Map();
   for (const it of items) {
     if (!candidates(it.midi, inst).length) {
       const lo = Math.min(...Object.values(inst.open)), hi = Math.max(...Object.values(inst.open)) + inst.maxFret;
@@ -349,7 +370,7 @@ function search(items, inst, spb) {
           for (const held of options) {
             const released = heldFretted.length - held.length;
             const heldPressed = held.map(([, r]) => ({ string: r.string, fret: r.fret, finger: r.finger }));
-            for (const fg of fingerings(p, heldPressed)) {
+            for (const fg of fingerings(p, heldPressed, C, memo)) {
               const pressedNew = fg.fingers;
               const handP = fg.hand.position;
               let cost = h.cost + extra + released * C.release + fg.hand.cost + (ordered ? 0 : C.disorder);
@@ -410,12 +431,12 @@ function search(items, inst, spb) {
 /**
  * The fingering for a list of events: [{ time, duration, pitch | pitches }], time and duration in beats,
  * pitches as MIDI numbers. Events may overlap (several voices are just events that sound together).
- * Options: tuning, capo, transpose, maxFret, bpm | secondsPerBeat.
+ * Options: tuning, capo, transpose, maxFret, bpm | secondsPerBeat, costs.
  */
 export function solve(events, options = {}) {
   const inst = instrument(options);
   const spb = tempoOf(options);
-  const result = search(itemsFromEvents(events, transposeOf(options), spb), inst, spb);
+  const result = search(itemsFromEvents(events, transposeOf(options), spb), inst, spb, costsOf(options.costs));
   result.byEvent = events.map(() => []);
   for (const n of result.notes) for (const r of n.refs) result.byEvent[r.event][r.k] = { string: n.string, fret: n.fret, finger: n.finger };
   return result;
@@ -430,7 +451,7 @@ export function solve(events, options = {}) {
 export function solveVoices(piece, options = {}) {
   const inst = instrument(options);
   const spb = tempoOf(options, piece && !Array.isArray(piece) ? piece.bpm : undefined);
-  const result = search(itemsFromVoices(piece, transposeOf(options), spb), inst, spb);
+  const result = search(itemsFromVoices(piece, transposeOf(options), spb), inst, spb, costsOf(options.costs));
   const byVoice = Array.isArray(piece) ? [] : {};
   for (const [v, notes] of voiceList(piece)) byVoice[v] = notes.map(() => []);
   for (const n of result.notes) {
